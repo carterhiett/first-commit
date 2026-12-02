@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>USD to Yen</title>
 
   <style>
@@ -14,6 +14,7 @@
       --paper: #fafaf9;
       --card: #ffffff;
       --accent: #452347;
+      --fixed: #f5f5f4;
     }
 
     * {
@@ -23,34 +24,45 @@
     body {
       margin: 0;
       min-height: 100vh;
+      min-height: 100dvh;
       font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
       color: var(--ink);
       background: var(--paper);
       display: grid;
       place-items: center;
-      padding: 24px;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
     }
 
     main {
-      width: min(100%, 420px);
+      width: min(100%, 28rem);
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 16px;
-      padding: 28px 24px 24px;
+      padding: 24px 20px 20px;
     }
 
     h1 {
       margin: 0 0 8px;
-      font-size: 1.75rem;
+      font-size: clamp(1.6rem, 5vw, 1.85rem);
       font-weight: 600;
       letter-spacing: -0.02em;
+      line-height: 1.15;
     }
 
-    p {
-      margin: 0 0 24px;
+    .intro {
+      margin: 0 0 22px;
       color: var(--muted);
       line-height: 1.45;
-      font-size: 0.95rem;
+      font-size: 1rem;
+    }
+
+    .fields {
+      display: grid;
+      gap: 16px;
     }
 
     label {
@@ -61,16 +73,22 @@
     }
 
     input,
-    .fixed-rate {
+    .fixed-box {
       width: 100%;
-      margin-bottom: 16px;
+      min-height: 48px;
       padding: 12px 14px;
       border: 1px solid var(--line);
       border-radius: 10px;
       font: inherit;
-      font-size: 1.15rem;
+      font-size: 1.125rem;
+      line-height: 1.3;
       color: var(--ink);
       background: #fff;
+    }
+
+    input {
+      -webkit-appearance: none;
+      appearance: none;
     }
 
     input:focus {
@@ -79,26 +97,47 @@
       border-color: transparent;
     }
 
-    .fixed-rate {
-      background: #f5f5f4;
-      color: var(--muted);
-      cursor: default;
+    .fixed-box {
+      display: flex;
+      align-items: center;
+      background: var(--fixed);
+      color: var(--ink);
+      user-select: none;
     }
 
-    output {
-      display: block;
-      margin-top: 4px;
-      padding: 16px;
-      border-radius: 12px;
+    .yen-box {
       background: #fff1f2;
       color: var(--accent);
-      font-size: 1.6rem;
+      font-size: clamp(1.35rem, 5vw, 1.6rem);
       font-weight: 600;
     }
 
     .note {
-      margin: 14px 0 0;
-      font-size: 0.8rem;
+      margin: 16px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 32px;
+      }
+
+      main {
+        width: min(100%, 40rem);
+        padding: 32px 28px 28px;
+      }
+
+      .fields {
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        align-items: end;
+      }
+
+      .rate-field {
+        grid-column: 1 / -1;
+      }
     }
   </style>
 </head>
@@ -106,31 +145,36 @@
 <body>
   <main>
     <h1>USD to yen</h1>
-    <p>Type a dollar amount. The result updates as you go.</p>
+    <p class="intro">Type a dollar amount. The yen amount updates as you go.</p>
 
     <form id="converter">
-      <label for="usd">US dollars</label>
-      <input
-        id="usd"
-        name="usd"
-        type="number"
-        inputmode="decimal"
-        min="0"
-        step="0.01"
-        value="100"
-        required
-      >
+      <div class="fields">
+        <div>
+          <label for="usd">US dollars</label>
+          <input
+            id="usd"
+            name="usd"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            value="100"
+            autocomplete="off"
+            enterkeyhint="done"
+            required
+          >
+        </div>
 
-      <label for="rate">Yen per US dollar</label>
-      <input
-        id="rate"
-        class="fixed-rate"
-        type="text"
-        value="158.54"
-        readonly
-      >
+        <div>
+          <label id="yen-label">Yen</label>
+          <div class="fixed-box yen-box" id="yen" role="status" aria-live="polite" aria-labelledby="yen-label">¥15,854</div>
+        </div>
 
-      <output id="yen" for="usd">¥15,854</output>
+        <div class="rate-field">
+          <label id="rate-label">Yen per US dollar</label>
+          <div class="fixed-box" id="rate" aria-labelledby="rate-label">158.54</div>
+        </div>
+      </div>
 
       <p class="note" id="detail">
         100 US dollars is about 15,854 yen at 158.54 yen per dollar.
@@ -141,6 +185,7 @@
   <script>
     const usdInput = document.querySelector("#usd");
     const yenOutput = document.querySelector("#yen");
+    const rateOutput = document.querySelector("#rate");
     const detail = document.querySelector("#detail");
 
     // Fixed exchange rate. Update this number when needed.
@@ -157,6 +202,8 @@
     });
 
     function convert() {
+      rateOutput.textContent = numberFormat.format(rate);
+
       const dollars = Number(usdInput.value);
       const valid =
         usdInput.value !== "" &&
